@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test–Mark–Protect — Admin</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== LOGIN SCREEN ===== -->
+<div id="login-screen" class="login-page">
+  <div class="login-card">
+    <h2>Admin Login</h2>
+    <p>Enter the administrator password to manage swimmer records.</p>
+    <form id="login-form" onsubmit="doLogin(event)">
+      <div class="field-group">
+        <label for="admin-password">Password</label>
+        <input type="password" id="admin-password" placeholder="Enter password"
+               autocomplete="current-password" required>
+      </div>
+      <div id="login-error" class="error-msg" style="display:none"></div>
+      <button type="submit" class="submit-btn" id="login-btn">Sign In</button>
+    </form>
+    <p style="margin-top:16px; font-size:0.85rem; color:var(--text-muted)">
+      <a href="/" style="color:var(--blue)">← Back to Pool Deck</a>
+    </p>
+  </div>
+</div>
+
+<!-- ===== ADMIN DASHBOARD ===== -->
+<div id="dashboard" style="display:none">
+
+  <header class="admin-header">
+    <div style="display:flex; align-items:center; gap:12px">
+      <img src="/Y_logo.png" style="height:34px; width:auto;" alt="YMCA">
+      <h1>Test–Mark–Protect — Admin</h1>
+    </div>
+    <div class="admin-header-actions">
+      <button class="btn-sm btn-outline" onclick="exportCSV()">Export CSV</button>
+      <button class="btn-sm btn-outline" onclick="openImport()">Import CSV</button>
+      <button class="btn-sm btn-outline" onclick="showChangePw()">Change Password</button>
+      <a href="/" class="btn-sm btn-outline" style="text-decoration:none">Pool Deck</a>
+      <button class="btn-sm btn-danger" onclick="doLogout()">Sign Out</button>
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-pill total">Loading...</div>
+  </div>
+
+  <!-- Table Area -->
+  <div class="admin-content">
+    <div class="table-toolbar">
+      <input type="search" id="filter-input" placeholder="Filter by name..."
+             oninput="filterTable(this.value)" autocomplete="off">
+      <select id="filter-level" onchange="filterTable()">
+        <option value="">All Levels</option>
+        <option value="non-swimmer">Non-Swimmer</option>
+        <option value="beginner">Beginner</option>
+        <option value="swimmer">Swimmer</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table id="swimmers-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Age</th>
+            <th>Level</th>
+            <th>By</th>
+            <th>Notes</th>
+            <th>Date &amp; Time Added</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr><td colspan="8" class="empty-state"><p>Loading...</p></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="row-count" style="margin-top:10px; font-size:0.85rem; color:var(--text-muted)"></p>
+
+    <!-- Change Password Section -->
+    <div class="change-pw-section" id="change-pw-section" style="display:none">
+      <h3>Change Admin Password</h3>
+      <div class="field-group">
+        <label for="new-pw">New Password (min 6 characters)</label>
+        <input type="password" id="new-pw" placeholder="New password">
+      </div>
+      <div class="field-group">
+        <label for="confirm-pw">Confirm New Password</label>
+        <input type="password" id="confirm-pw" placeholder="Repeat password">
+      </div>
+      <div id="pw-error" class="error-msg" style="display:none"></div>
+      <button class="submit-btn" onclick="changePassword()" style="height:48px; font-size:1rem">
+        Update Password
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== EDIT MODAL ===== -->
+<div id="edit-modal" class="modal-overlay">
+  <div class="modal">
+    <h3>Edit Swimmer</h3>
+    <input type="hidden" id="edit-id">
+    <div class="field-group">
+      <label for="edit-name">Name</label>
+      <input type="text" id="edit-name" placeholder="Full name" maxlength="100">
+    </div>
+    <div class="field-group">
+      <label for="edit-age">Age</label>
+      <input type="number" id="edit-age" min="1" max="99" inputmode="numeric">
+    </div>
+    <div class="field-group">
+      <label for="edit-level">Swimming Level</label>
+      <select id="edit-level">
+        <option value="non-swimmer">Non-Swimmer (Red)</option>
+        <option value="beginner">Beginner (Yellow)</option>
+        <option value="swimmer">Swimmer (Green)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="edit-initials">Lifeguard Initials</label>
+      <input type="text" id="edit-initials" placeholder="e.g. JD" maxlength="5"
+             autocapitalize="characters"
+             oninput="this.value = this.value.toUpperCase().replace(/[^A-Z]/g,'')">
+    </div>
+    <div class="field-group">
+      <label for="edit-notes">Notes (optional)</label>
+      <input type="text" id="edit-notes" placeholder="Any additional notes..." maxlength="200">
+    </div>
+    <div id="edit-error" class="error-msg" style="display:none"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('edit-modal')">Cancel</button>
+      <button class="btn-save" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DELETE CONFIRM MODAL ===== -->
+<div id="delete-modal" class="modal-overlay">
+  <div class="modal">
+    <h3>Delete Swimmer</h3>
+    <p>Are you sure you want to permanently delete <strong id="delete-name"></strong>?
+       This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('delete-modal')">Cancel</button>
+      <button class="btn-delete" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== IMPORT MODAL ===== -->
+<div id="import-modal" class="modal-overlay">
+  <div class="modal import-modal">
+
+    <!-- Step 1: File picker -->
+    <div id="import-step-1">
+      <h3>Import Swimmers from CSV</h3>
+      <p class="import-desc">
+        Upload a CSV file to bulk-add swimmers. The file must have a header row — only <strong>Name</strong> and <strong>Level</strong> are required.<br>
+        <code>Name, Age, Level, Initials, Notes, Date Added</code><br>
+        Age, Initials, Notes, and Date Added are all optional. Level accepts: <em>non-swimmer, beginner, swimmer</em> (or red, yellow, green).
+      </p>
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:20px">
+        <label class="file-pick-btn">
+          Choose File
+          <input type="file" id="import-file-input" accept=".csv,text/csv"
+                 onchange="handleImportFile(this)" style="display:none">
+        </label>
+        <span id="import-file-name" style="font-size:0.9rem; color:var(--text-muted)">No file chosen</span>
+        <button class="import-template-link" onclick="downloadTemplate()">↓ Download Template</button>
+      </div>
+      <div id="import-parse-error" class="error-msg" style="display:none"></div>
+    </div>
+
+    <!-- Step 2: Preview -->
+    <div id="import-step-2" style="display:none">
+      <h3>Preview Import</h3>
+      <p id="import-summary" class="import-desc"></p>
+      <div class="import-preview-wrap">
+        <table class="import-preview-table" id="import-preview-table"></table>
+      </div>
+    </div>
+
+    <!-- Step 3: Result -->
+    <div id="import-step-3" style="display:none">
+      <h3>Import Complete</h3>
+      <div id="import-result-msg"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" id="import-cancel-btn" onclick="closeImportModal()">Cancel</button>
+      <button class="btn-save" id="import-confirm-btn" style="display:none" onclick="confirmImport()">Import Valid Rows</button>
+      <button class="btn-save" id="import-done-btn" style="display:none" onclick="closeImportModal(); loadSwimmers();">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allSwimmers = [];
+  let deleteTargetId = null;
+
+  // ========== AUTH ==========
+  async function checkAuth() {
+    const res = await fetch('/api/admin/check');
+    const data = await res.json();
+    if (data.isAdmin) showDashboard();
+  }
+
+  async function doLogin(e) {
+    e.preventDefault();
+    const password = document.getElementById('admin-password').value;
+    const errEl = document.getElementById('login-error');
+    const btn = document.getElementById('login-btn');
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Signing in...';
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showDashboard();
+      } else {
+        errEl.textContent = data.error || 'Login failed.';
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+        document.getElementById('admin-password').value = '';
+        document.getElementById('admin-password').focus();
+      }
+    } catch (err) {
+      errEl.textContent = 'Network error.';
+      errEl.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
+    }
+  }
+
+  async function doLogout() {
+    await fetch('/api/admin/logout', { method: 'POST' });
+    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('admin-password').value = '';
+  }
+
+  function showDashboard() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    loadSwimmers();
+  }
+
+  // ========== DATA ==========
+  async function loadSwimmers() {
+    try {
+      const [swRes, statsRes] = await Promise.all([
+        fetch('/api/swimmers'),
+        fetch('/api/swimmers/stats')
+      ]);
+      allSwimmers = await swRes.json();
+      const stats = await statsRes.json();
+      renderStats(stats);
+      renderTable(allSwimmers);
+    } catch (err) {
+      console.error('Load failed', err);
+    }
+  }
+
+  function renderStats(stats) {
+    const byLevel = {};
+    (stats.byLevel || []).forEach(r => { byLevel[r.level] = r.count; });
+    document.getElementById('stats-bar').innerHTML = `
+      <div class="stat-pill total">Total: ${stats.total}</div>
+      <div class="stat-pill red-stat">&#9632; Non-Swimmer: ${byLevel['non-swimmer'] || 0}</div>
+      <div class="stat-pill yellow-stat">&#9650; Beginner: ${byLevel['beginner'] || 0}</div>
+      <div class="stat-pill green-stat">&#9679; Swimmer: ${byLevel['swimmer'] || 0}</div>
+    `;
+  }
+
+  function renderTable(swimmers) {
+    const tbody = document.getElementById('table-body');
+    document.getElementById('row-count').textContent =
+      `Showing ${swimmers.length} swimmer${swimmers.length !== 1 ? 's' : ''}`;
+
+    if (swimmers.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><p>No swimmers found.</p></div></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = swimmers.map((s, i) => `
+      <tr data-id="${s.id}">
+        <td style="color:var(--text-muted); font-size:0.85rem">${i + 1}</td>
+        <td><strong>${escHtml(s.name)}</strong></td>
+        <td>${s.age ? s.age : '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td><span class="level-tag ${s.level}">${levelLabel(s.level)}</span></td>
+        <td style="font-size:0.9rem; font-weight:700; color:var(--text)">${s.initials ? escHtml(s.initials) : '—'}</td>
+        <td style="color:var(--text-muted); font-size:0.88rem; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">
+          ${s.notes ? escHtml(s.notes) : '—'}
+        </td>
+        <td style="color:var(--text-muted); font-size:0.85rem; white-space:nowrap">
+          ${formatDateTime(s.created_at)}
+        </td>
+        <td style="white-space:nowrap">
+          <button class="action-btn" onclick="openEdit(${s.id})">Edit</button>
+          <button class="action-btn delete" onclick="openDelete(${s.id}, '${escAttr(s.name)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function filterTable() {
+    const text = document.getElementById('filter-input').value.toLowerCase();
+    const level = document.getElementById('filter-level').value;
+    const filtered = allSwimmers.filter(s => {
+      const nameMatch = s.name.toLowerCase().includes(text);
+      const levelMatch = !level || s.level === level;
+      return nameMatch && levelMatch;
+    });
+    renderTable(filtered);
+  }
+
+  // ========== EDIT ==========
+  function openEdit(id) {
+    const s = allSwimmers.find(x => x.id === id);
+    if (!s) return;
+    document.getElementById('edit-id').value = s.id;
+    document.getElementById('edit-name').value = s.name;
+    document.getElementById('edit-age').value = s.age;
+    document.getElementById('edit-level').value = s.level;
+    document.getElementById('edit-initials').value = s.initials || '';
+    document.getElementById('edit-notes').value = s.notes || '';
+    document.getElementById('edit-error').style.display = 'none';
+    document.getElementById('edit-modal').classList.add('open');
+  }
+
+  async function saveEdit() {
+    const id = document.getElementById('edit-id').value;
+    const name = document.getElementById('edit-name').value.trim();
+    const age = document.getElementById('edit-age').value;
+    const level = document.getElementById('edit-level').value;
+    const initials = document.getElementById('edit-initials').value.trim().toUpperCase();
+    const notes = document.getElementById('edit-notes').value.trim();
+    const errEl = document.getElementById('edit-error');
+    errEl.style.display = 'none';
+
+    if (!name || !age) {
+      errEl.textContent = 'Name and age are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/swimmers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, age: parseInt(age), level, initials, notes })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        closeModal('edit-modal');
+        loadSwimmers();
+      } else {
+        errEl.textContent = data.error || 'Update failed.';
+        errEl.style.display = 'block';
+      }
+    } catch (err) {
+      errEl.textContent = 'Network error.';
+      errEl.style.display = 'block';
+    }
+  }
+
+  // ========== DELETE ==========
+  function openDelete(id, name) {
+    deleteTargetId = id;
+    document.getElementById('delete-name').textContent = name;
+    document.getElementById('delete-modal').classList.add('open');
+  }
+
+  async function confirmDelete() {
+    if (!deleteTargetId) return;
+    try {
+      const res = await fetch(`/api/swimmers/${deleteTargetId}`, { method: 'DELETE' });
+      if (res.ok) {
+        closeModal('delete-modal');
+        deleteTargetId = null;
+        loadSwimmers();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // ========== CHANGE PASSWORD ==========
+  function showChangePw() {
+    const sec = document.getElementById('change-pw-section');
+    sec.style.display = sec.style.display === 'none' ? 'block' : 'none';
+    if (sec.style.display === 'block') {
+      sec.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('new-pw').focus();
+    }
+  }
+
+  async function changePassword() {
+    const np = document.getElementById('new-pw').value;
+    const cp = document.getElementById('confirm-pw').value;
+    const errEl = document.getElementById('pw-error');
+    errEl.style.display = 'none';
+
+    if (np.length < 6) {
+      errEl.textContent = 'Password must be at least 6 characters.';
+      errEl.style.display = 'block';
+      return;
+    }
+    if (np !== cp) {
+      errEl.textContent = 'Passwords do not match.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: np })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Password changed successfully.');
+        document.getElementById('new-pw').value = '';
+        document.getElementById('confirm-pw').value = '';
+        document.getElementById('change-pw-section').style.display = 'none';
+      } else {
+        errEl.textContent = data.error || 'Failed to change password.';
+        errEl.style.display = 'block';
+      }
+    } catch (err) {
+      errEl.textContent = 'Network error.';
+      errEl.style.display = 'block';
+    }
+  }
+
+  // ========== HELPERS ==========
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  function levelLabel(level) {
+    return { 'non-swimmer': 'Non-Swimmer', 'beginner': 'Beginner', 'swimmer': 'Swimmer' }[level] || level;
+  }
+
+  function formatDateTime(dt) {
+    if (!dt) return '—';
+    // SQLite stores as "YYYY-MM-DD HH:MM:SS" in UTC — parse it correctly
+    const d = new Date(dt.replace(' ', 'T') + 'Z');
+    return d.toLocaleString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', hour12: true
+    });
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function escAttr(s) {
+    return String(s).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  }
+
+  // Close modals on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) overlay.classList.remove('open');
+    });
+  });
+
+  // ========== EXPORT ==========
+  function exportCSV() {
+    window.location.href = '/api/export';
+  }
+
+  // ========== IMPORT ==========
+  let importRows = [];
+
+  function openImport() {
+    importRows = [];
+    document.getElementById('import-step-1').style.display = 'block';
+    document.getElementById('import-step-2').style.display = 'none';
+    document.getElementById('import-step-3').style.display = 'none';
+    document.getElementById('import-file-input').value = '';
+    document.getElementById('import-file-name').textContent = 'No file chosen';
+    document.getElementById('import-parse-error').style.display = 'none';
+    document.getElementById('import-confirm-btn').style.display = 'none';
+    document.getElementById('import-done-btn').style.display = 'none';
+    document.getElementById('import-cancel-btn').textContent = 'Cancel';
+    document.getElementById('import-modal').classList.add('open');
+  }
+
+  function closeImportModal() {
+    document.getElementById('import-modal').classList.remove('open');
+  }
+
+  function downloadTemplate() {
+    const csv = 'Name,Age,Level,Initials,Notes,Date Added\nJane Smith,8,beginner,JD,,\nTommy Lee,5,non-swimmer,MK,Afraid of water,\nSarah Jones,10,swimmer,AB,,2025-06-01 09:30:00';
+    triggerDownload(csv, 'swimmer-import-template.csv', 'text/csv');
+  }
+
+  function triggerDownload(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleImportFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    document.getElementById('import-file-name').textContent = file.name;
+    document.getElementById('import-parse-error').style.display = 'none';
+
+    const reader = new FileReader();
+    reader.onload = e => parseAndPreview(e.target.result);
+    reader.readAsText(file);
+  }
+
+  function parseAndPreview(text) {
+    const errEl = document.getElementById('import-parse-error');
+    try {
+      const { headers, rows } = parseCSV(text);
+
+      const nameIdx     = headers.findIndex(h => h === 'name');
+      const ageIdx      = headers.findIndex(h => h === 'age');
+      const levelIdx    = headers.findIndex(h => h === 'level');
+      const initialsIdx = headers.findIndex(h => h === 'initials');
+      const notesIdx    = headers.findIndex(h => h === 'notes');
+      const dateIdx     = headers.findIndex(h => h === 'date added' || h === 'created_at' || h === 'date' || h === 'added');
+
+      if (nameIdx < 0 || levelIdx < 0) {
+        errEl.textContent = 'CSV must have at least Name and Level columns in the header row.';
+        errEl.style.display = 'block';
+        return;
+      }
+      if (rows.length === 0) {
+        errEl.textContent = 'The file has no data rows.';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      const LEVEL_MAP = {
+        'non-swimmer': 'non-swimmer', 'non swimmer': 'non-swimmer', 'nonsw': 'non-swimmer', 'red': 'non-swimmer', 'red band': 'non-swimmer',
+        'beginner': 'beginner', 'beg': 'beginner', 'yellow': 'beginner', 'yellow band': 'beginner',
+        'swimmer': 'swimmer', 'swim': 'swimmer', 'green': 'swimmer', 'green band': 'swimmer'
+      };
+
+      importRows = [];
+      const previewRows = [];
+
+      rows.forEach((row, i) => {
+        const name     = (row[nameIdx]     || '').trim();
+        const age      = ageIdx      >= 0 ? row[ageIdx]      || '' : '';
+        const levelRaw = (row[levelIdx]    || '').trim().toLowerCase();
+        const initials = initialsIdx >= 0 ? row[initialsIdx] || '' : '';
+        const notes    = notesIdx    >= 0 ? row[notesIdx]    || '' : '';
+        const dateRaw  = dateIdx     >= 0 ? row[dateIdx]     || '' : '';
+        const ageNum   = age ? parseInt(age) : 0;
+        const level    = LEVEL_MAP[levelRaw];
+
+        let error = null;
+        if (!name)                                         error = 'Name required';
+        else if (!level)                                   error = `Unknown level: "${row[levelIdx]}"`;
+        else if (age && !isNaN(parseInt(age)) && parseInt(age) >= 14) error = 'Age 14+ not needed';
+
+        previewRows.push({ name, age, level: level || row[levelIdx], initials, notes, date: dateRaw, error, rowNum: i + 2 });
+        if (!error) {
+          importRows.push({ name, age: ageNum, level, initials, notes, created_at: dateRaw || null });
+        }
+      });
+
+      // Build preview table
+      const validCount = previewRows.filter(r => !r.error).length;
+      const errorCount = previewRows.filter(r => r.error).length;
+      const hasDate = previewRows.some(r => r.date);
+
+      document.getElementById('import-summary').innerHTML =
+        `Found <strong>${previewRows.length}</strong> row(s): ` +
+        `<span style="color:var(--green)">&#10003; ${validCount} valid</span>` +
+        (errorCount ? `, <span style="color:var(--red)">&#10005; ${errorCount} with errors (will be skipped)</span>` : '');
+
+      const levelLabel = { 'non-swimmer': 'Non-Swimmer', 'beginner': 'Beginner', 'swimmer': 'Swimmer' };
+      document.getElementById('import-preview-table').innerHTML = `
+        <thead>
+          <tr>
+            <th>Row</th><th>Name *</th><th>Age</th><th>Level *</th><th>Initials</th><th>Notes</th>
+            ${hasDate ? '<th>Date</th>' : ''}
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${previewRows.map(r => `
+            <tr class="${r.error ? 'import-row-error' : 'import-row-ok'}">
+              <td>${r.rowNum}</td>
+              <td>${escHtml(r.name)}</td>
+              <td>${r.age ? escHtml(r.age) : '<span style="color:var(--text-muted)">—</span>'}</td>
+              <td>${r.level && LEVEL_MAP[r.level] ? `<span class="level-tag ${r.level}">${levelLabel[r.level] || r.level}</span>` : escHtml(r.level || '')}</td>
+              <td>${escHtml(r.initials) || '<span style="color:var(--text-muted)">—</span>'}</td>
+              <td style="max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${escHtml(r.notes) || '<span style="color:var(--text-muted)">—</span>'}</td>
+              ${hasDate ? `<td style="white-space:nowrap; font-size:0.8rem">${escHtml(r.date) || '<span style="color:var(--text-muted)">—</span>'}</td>` : ''}
+              <td>${r.error
+                ? `<span class="import-status-err">&#10005; ${escHtml(r.error)}</span>`
+                : `<span class="import-status-ok">&#10003; Ready</span>`}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      `;
+
+      document.getElementById('import-step-1').style.display = 'none';
+      document.getElementById('import-step-2').style.display = 'block';
+      document.getElementById('import-confirm-btn').style.display = validCount > 0 ? 'inline-block' : 'none';
+      document.getElementById('import-confirm-btn').textContent = `Import ${validCount} Swimmer${validCount !== 1 ? 's' : ''}`;
+
+    } catch (err) {
+      errEl.textContent = 'Could not parse file: ' + err.message;
+      errEl.style.display = 'block';
+    }
+  }
+
+  async function confirmImport() {
+    if (importRows.length === 0) return;
+    const btn = document.getElementById('import-confirm-btn');
+    btn.disabled = true;
+    btn.textContent = 'Importing...';
+
+    try {
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows: importRows })
+      });
+
+      let data;
+      try {
+        data = await res.json();
+      } catch (_) {
+        throw new Error(`Server returned HTTP ${res.status} with no JSON body. Check the server terminal for details.`);
+      }
+
+      if (!res.ok) {
+        throw new Error(data.error || `Server error ${res.status}`);
+      }
+
+      let html = `<div class="import-result-ok">&#10003; Successfully imported <strong>${data.imported}</strong> swimmer${data.imported !== 1 ? 's' : ''}.</div>`;
+      if (data.errors && data.errors.length > 0) {
+        html += `<div class="import-result-errors"><strong>${data.errors.length} row(s) failed:</strong><ul>`;
+        data.errors.forEach(e => { html += `<li>Row ${e.row}: ${escHtml(e.msg)}</li>`; });
+        html += '</ul></div>';
+      }
+      document.getElementById('import-result-msg').innerHTML = html;
+      document.getElementById('import-step-2').style.display = 'none';
+      document.getElementById('import-step-3').style.display = 'block';
+      document.getElementById('import-confirm-btn').style.display = 'none';
+      document.getElementById('import-cancel-btn').style.display = 'none';
+      document.getElementById('import-done-btn').style.display = 'inline-block';
+
+    } catch (err) {
+      console.error('Import failed:', err);
+      btn.disabled = false;
+      btn.textContent = `Import ${importRows.length} Swimmer${importRows.length !== 1 ? 's' : ''}`;
+      alert('Import failed: ' + err.message);
+    }
+  }
+
+  // ---- Simple CSV parser (handles quoted fields) ----
+  function parseCSV(text) {
+    const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim().split('\n');
+    if (lines.length < 1) return { headers: [], rows: [] };
+    const headers = parseLine(lines[0]).map(h => h.trim().toLowerCase());
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      rows.push(parseLine(lines[i]));
+    }
+    return { headers, rows };
+  }
+
+  function parseLine(line) {
+    const result = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') { field += '"'; i++; }
+        else { inQuotes = !inQuotes; }
+      } else if (ch === ',' && !inQuotes) {
+        result.push(field);
+        field = '';
+      } else {
+        field += ch;
+      }
+    }
+    result.push(field);
+    return result;
+  }
+
+  // Check if already logged in on page load
+  checkAuth();
+</script>
+</body>
+</html>

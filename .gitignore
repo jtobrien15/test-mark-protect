@@ -1,0 +1,5 @@
+node_modules/
+swimmers.db
+.env
+ecosystem.config.js
+*.log

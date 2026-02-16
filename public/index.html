@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Test–Mark–Protect</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <img src="/Y_logo.png" class="header-logo" alt="YMCA">
+        <h1>Test–Mark–Protect</h1>
+      </div>
+      <a href="/admin" class="admin-link">Admin</a>
+    </div>
+  </header>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-add" onclick="switchTab('add')">Add Swimmer</button>
+    <button class="tab-btn" id="tab-search" onclick="switchTab('search')">Find Swimmer</button>
+  </div>
+
+  <main class="main-content">
+
+    <!-- ===== ADD SWIMMER TAB ===== -->
+    <section id="pane-add" class="tab-pane active">
+      <form id="add-form" onsubmit="submitAddForm(event)" novalidate>
+
+        <div class="field-group">
+          <label for="swimmer-name">Full Name</label>
+          <input type="text" id="swimmer-name" placeholder="First and last name"
+                 autocomplete="off" autocorrect="off" spellcheck="false"
+                 required maxlength="100">
+        </div>
+
+        <div class="field-group">
+          <label for="swimmer-age">Age</label>
+          <input type="number" id="swimmer-age" placeholder="Age in years"
+                 min="1" max="13" required inputmode="numeric"
+                 oninput="checkAge(this.value)">
+          <div id="age-warning" class="age-warning" style="display:none">
+            Swimmers 14 and older do not need to be entered into Test&#8211;Mark&#8211;Protect.
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Swimming Level</label>
+          <div class="level-picker">
+            <button type="button" class="level-btn non-swimmer" id="lvl-non-swimmer"
+                    onclick="selectLevel('non-swimmer')">
+              <span class="level-badge red"></span>
+              <span>
+                <span class="level-name">Red Band — Non-Swimmer</span>
+                <span class="level-desc">Under 7 &bull; Has not passed the swim test</span>
+              </span>
+            </button>
+            <button type="button" class="level-btn beginner" id="lvl-beginner"
+                    onclick="selectLevel('beginner')">
+              <span class="level-badge yellow"></span>
+              <span>
+                <span class="level-name">Yellow Band — Beginner</span>
+                <span class="level-desc">Age 7 &amp; over &bull; Has not passed the swim test</span>
+              </span>
+            </button>
+            <button type="button" class="level-btn swimmer" id="lvl-swimmer"
+                    onclick="selectLevel('swimmer')">
+              <span class="level-badge green"></span>
+              <span>
+                <span class="level-name">Green Band — Swimmer</span>
+                <span class="level-desc">Any age &bull; Passed the 25-yard swim test</span>
+              </span>
+            </button>
+          </div>
+          <div id="level-rule" style="display:none"></div>
+          <input type="hidden" id="swimmer-level" required>
+        </div>
+
+        <div class="field-group">
+          <label for="swimmer-initials">Your Initials</label>
+          <input type="text" id="swimmer-initials" placeholder="e.g. JTO"
+                 autocomplete="off" autocorrect="off" autocapitalize="characters"
+                 spellcheck="false" required maxlength="20"
+                 oninput="this.value = this.value.toUpperCase().replace(/[^A-Z]/g,'')">
+        </div>
+
+        <div id="add-error" class="error-msg" style="display:none"></div>
+
+        <button type="submit" class="submit-btn" id="add-submit-btn">
+          Save Swimmer
+        </button>
+      </form>
+
+      <!-- Success Banner -->
+      <div id="add-success" class="success-banner" style="display:none">
+        <div class="success-inner">
+          <span class="success-icon">&#10003;</span>
+          <div>
+            <strong id="success-name"></strong> has been added.
+            <div class="success-level" id="success-level-badge"></div>
+          </div>
+        </div>
+        <button class="add-another-btn" onclick="resetAddForm()">Add Another</button>
+      </div>
+    </section>
+
+    <!-- ===== SEARCH TAB ===== -->
+    <section id="pane-search" class="tab-pane" style="display:none">
+      <div class="field-group">
+        <label for="search-input">Search by Name</label>
+        <input type="search" id="search-input" placeholder="Start typing a name..."
+               autocomplete="off" autocorrect="off" spellcheck="false"
+               oninput="handleSearch(this.value)">
+      </div>
+
+      <div id="search-results" class="results-list">
+        <p class="results-hint">Enter a name to search the database.</p>
+      </div>
+    </section>
+
+    <!-- ===== QUICK REFERENCE (both tabs) ===== -->
+    <div class="rules-ref-wrap">
+      <button class="rules-ref-toggle" id="rules-toggle" onclick="toggleRules()">
+        <em class="rules-ref-chevron">&#9654;</em>
+        Band Rules Quick Reference
+      </button>
+      <div class="rules-ref-panel" id="rules-panel">
+
+        <div class="rule-card red-rule">
+          <div class="rule-band"></div>
+          <div>
+            <div class="rule-title">Red Band — Non-Swimmer (Under 7)</div>
+            <ul class="rule-body">
+              <li>Has not passed the swim test, or chose not to take it</li>
+              <li>Adult caregiver must be IN the water within arm's reach</li>
+              <li>Must stay in the Shallow Pool</li>
+              <li>Children under 8 are not required to wear the band, but adult must still be within arm's reach</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rule-card yellow-rule">
+          <div class="rule-band"></div>
+          <div>
+            <div class="rule-title">Yellow Band — Beginner (Age 7 &amp; Over)</div>
+            <ul class="rule-body">
+              <li>Has not passed the swim test, or chose not to take it</li>
+              <li>Adult must be on deck or in the water</li>
+              <li>Must stay in the Shallow Pool</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rule-card green-rule">
+          <div class="rule-band"></div>
+          <div>
+            <div class="rule-title">Green Band — Swimmer (Any Age)</div>
+            <ul class="rule-body">
+              <li>Has passed the swim test</li>
+              <li>May use Shallow Pool and Main Pool (family swim)</li>
+              <li>Children under 7 with Green Band: adult caregiver on deck or in water</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rule-card blue-rule">
+          <div class="rule-band"></div>
+          <div>
+            <div class="rule-title">Blue Band — Lap Swimmer</div>
+            <ul class="rule-body">
+              <li>5+ laps or on a swim team — treated as Green Band group</li>
+              <li>May use the lap lanes (proper lane etiquette required)</li>
+              <li>Blue Band is issued by lifeguards when swimmer wishes to swim laps — not entered separately</li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="swim-test-note">
+          <strong>Swim Test:</strong> 25-yard crawl stroke maintaining a horizontal position with a supportive kick, plus 1 minute of treading water.
+          Children only need to be tested once. The lifeguard reserves the right to re-test anyone who shows cause for concern.
+        </p>
+
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ========== TAB SWITCHING ==========
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.getElementById('pane-' + tab).style.display = 'block';
+      if (tab === 'search') {
+        document.getElementById('search-input').focus();
+      }
+    }
+
+    // ========== AGE WARNING ==========
+    function checkAge(val) {
+      const warn = document.getElementById('age-warning');
+      warn.style.display = (parseInt(val) >= 14) ? 'block' : 'none';
+    }
+
+    // ========== LEVEL SELECTION ==========
+    let selectedLevel = '';
+
+    const LEVEL_RULES = {
+      'non-swimmer': 'Adult caregiver must be IN the water within arm\'s reach. Must stay in the Shallow Pool.',
+      'beginner':    'Adult must be on deck or in the water. Must stay in the Shallow Pool.',
+      'swimmer':     'May use Shallow Pool and Main Pool (family swim). Children under 7 with Green Band still need adult caregiver on deck or in water.'
+    };
+
+    function selectLevel(level) {
+      selectedLevel = level;
+      document.getElementById('swimmer-level').value = level;
+      document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById('lvl-' + level).classList.add('selected');
+      const ruleEl = document.getElementById('level-rule');
+      ruleEl.className = 'level-rule-hint ' + level;
+      ruleEl.textContent = LEVEL_RULES[level];
+      ruleEl.style.display = 'block';
+    }
+
+    // ========== ADD FORM ==========
+    async function submitAddForm(e) {
+      e.preventDefault();
+      const name = document.getElementById('swimmer-name').value.trim();
+      const age = document.getElementById('swimmer-age').value;
+      const level = selectedLevel;
+      const initials = document.getElementById('swimmer-initials').value.trim().toUpperCase();
+      const errEl = document.getElementById('add-error');
+
+      errEl.style.display = 'none';
+
+      if (!name) return showError(errEl, 'Please enter the swimmer\'s name.');
+      if (name.split(/\s+/).filter(w => w.length > 0).length < 2) return showError(errEl, 'Please enter both a first and last name.');
+      if (!age) return showError(errEl, 'Please enter the swimmer\'s age.');
+      if (parseInt(age) >= 14) return showError(errEl, 'Swimmers 14 and older do not need to be entered into Test\u2013Mark\u2013Protect.');
+      if (!level) return showError(errEl, 'Please select a swimming level.');
+      if (!initials) return showError(errEl, 'Please enter your initials.');
+
+      const btn = document.getElementById('add-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      try {
+        const res = await fetch('/api/swimmers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, age: parseInt(age), level, initials })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(errEl, data.error || 'Failed to save.');
+          btn.disabled = false;
+          btn.textContent = 'Save Swimmer';
+          return;
+        }
+
+        // Show success
+        document.getElementById('add-form').style.display = 'none';
+        const successEl = document.getElementById('add-success');
+        document.getElementById('success-name').textContent = name;
+        const badgeMap = {
+          'non-swimmer': '<span class="wristband red-band">Red Wristband — Non-Swimmer</span>',
+          'beginner': '<span class="wristband yellow-band">Yellow Wristband — Beginner</span>',
+          'swimmer': '<span class="wristband green-band">Green Wristband — Swimmer</span>'
+        };
+        document.getElementById('success-level-badge').innerHTML = badgeMap[level];
+        successEl.style.display = 'block';
+
+      } catch (err) {
+        showError(errEl, 'Network error. Please try again.');
+        btn.disabled = false;
+        btn.textContent = 'Save Swimmer';
+      }
+    }
+
+    function showError(el, msg) {
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function resetAddForm() {
+      document.getElementById('add-form').reset();
+      document.getElementById('add-form').style.display = 'block';
+      document.getElementById('add-success').style.display = 'none';
+      document.getElementById('add-error').style.display = 'none';
+      document.getElementById('age-warning').style.display = 'none';
+      document.getElementById('level-rule').style.display = 'none';
+      document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('selected'));
+      selectedLevel = '';
+      document.getElementById('swimmer-level').value = '';
+      const btn = document.getElementById('add-submit-btn');
+      btn.disabled = false;
+      btn.textContent = 'Save Swimmer';
+      document.getElementById('swimmer-name').focus();
+    }
+
+    // ========== SEARCH ==========
+    let searchTimeout;
+    function handleSearch(query) {
+      clearTimeout(searchTimeout);
+      const resultsEl = document.getElementById('search-results');
+      if (!query.trim()) {
+        resultsEl.innerHTML = '<p class="results-hint">Enter a name to search the database.</p>';
+        return;
+      }
+      resultsEl.innerHTML = '<p class="results-hint">Searching...</p>';
+      searchTimeout = setTimeout(() => doSearch(query.trim()), 250);
+    }
+
+    async function doSearch(query) {
+      const resultsEl = document.getElementById('search-results');
+      try {
+        const res = await fetch('/api/swimmers/search?q=' + encodeURIComponent(query));
+        const swimmers = await res.json();
+
+        if (swimmers.length === 0) {
+          resultsEl.innerHTML = '<p class="results-hint">No swimmers found matching "' + escHtml(query) + '".</p>';
+          return;
+        }
+
+        resultsEl.innerHTML = swimmers.map(s => `
+          <div class="result-card level-${s.level}">
+            <div class="result-dot ${s.level}-dot"></div>
+            <div class="result-info">
+              <div class="result-name">${escHtml(s.name)}</div>
+              <div class="result-details">Age ${s.age} &bull; ${levelLabel(s.level)}</div>
+              ${s.notes ? `<div class="result-notes">${escHtml(s.notes)}</div>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        resultsEl.innerHTML = '<p class="results-hint error">Search failed. Please try again.</p>';
+      }
+    }
+
+    function levelLabel(level) {
+      return { 'non-swimmer': 'Non-Swimmer', 'beginner': 'Beginner', 'swimmer': 'Swimmer' }[level] || level;
+    }
+
+    function escHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // ========== QUICK REFERENCE ==========
+    function toggleRules() {
+      const btn = document.getElementById('rules-toggle');
+      const panel = document.getElementById('rules-panel');
+      const isOpen = panel.classList.toggle('open');
+      btn.classList.toggle('open', isOpen);
+    }
+  </script>
+</body>
+</html>
